@@ -1,6 +1,6 @@
 import numpy
 
-def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1.0e-6,c=1.0e-6,stepredf=0.5,gtol=1.0e-5,graditer=1,memsize=100,IniNfeval=0,maxiter=5000,adaptive_step=True,relaxation=True,dynamic_system=False,*args):
+def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1.0e-6,c=1.0e-6,stepredf=0.5,gtol=1.0e-5,graditer=1,memsize=100,IniNfeval=0,maxiter=5000,adaptive_step=True,relaxation=False,dynamic_system=False,*args):
     #INPUT
     #x0: starting input vector (as python list), if dynamic_system=True, append 0 in the list
     #func: python function
@@ -14,6 +14,10 @@ def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1
     #IniNfeval: parameter for accounting for number of function evaluation done before reaching this optimization function.  This optimization function will perform total of maxNfeval - IniNfeval function evaluations.
     #maxiter: total number of iteration to be performed.  The optimization terminates when maxNfeval or maxiter is reached
     #adaptive_step: Initial stepsize is automatically reduced if set to True to provide reliable objective value descent
+    #relaxation: if True, once the number of divergences exceeds int(0.05*maxiter), a is reset to its initial value and
+    #the divergence threshold y0 is raised to the current probe value. This is not part of the published algorithm
+    #(Algorithm 1 only halves a). Default False: when maxiter < 20 the threshold is 0, so it fires at every divergence
+    #and undoes every halving of a.
     #Zero-gradient guard: if a is not given and the stochastic gradient estimate is exactly zero (yp == ym, e.g. on a
     #plateau or by symmetry of func), the automatic gain cannot be computed. It is then set at the first iteration
     #with a nonzero estimate, so that the first step still changes the parameters by deltax_0, and no step is taken
