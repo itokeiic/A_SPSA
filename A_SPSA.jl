@@ -14,6 +14,10 @@ function spsa(x0, func; bounds=nothing, alpha=0.602, gamma=0.101, deltax_0=0.1, 
     #IniNfeval: parameter for accounting for number of function evaluation done before reaching this optimization function
     #maxiter: total number of iteration to be performed
     #adaptive_step: Initial stepsize is automatically reduced if set to true
+    #Zero-gradient guard: if a is not given and the stochastic gradient estimate is exactly zero (yp == ym, e.g. on a
+    #plateau or by symmetry of func), the automatic gain cannot be computed. It is then set at the first iteration
+    #with a nonzero estimate, and no step is taken before that. Whenever the first estimate is nonzero, the behaviour
+    #is unchanged.
     redcounter = 0
     if !dynamic_system
         println("Static System")
@@ -76,21 +80,28 @@ function spsa(x0, func; bounds=nothing, alpha=0.602, gamma=0.101, deltax_0=0.1, 
     x = copy(x0)
     println("initial objective value = ", y0)
     x_best = copy(x0); y_best = y0;
-    for k in 1:maxiter
+    a_ini = a # defined outside the loop so that the relaxation step can read it in later iterations
+    for k in 0:(maxiter - 1) # 0-based like A_SPSA.py, so c_k, a_k and the dynamic-system time index match it
         if dynamic_system
             x[end] = k
         end
         ck = c / (k + 1)^gamma
         ghat, yp, ym, xp, xm, delta = g_sa(x, func, ck, graditer, args...)
         Nfeval += graditer * 2
-        if k == 1
-            if a === nothing
-                a = deltax_0 * (A + 1)^alpha / minimum(abs.(ghat[1:Npar]))
+        if a === nothing # automatic gain, from the first nonzero gradient estimate (zero-gradient guard)
+            gabs = filter(g -> g > 0, abs.(ghat[1:Npar]))
+            if !isempty(gabs)
+                a = deltax_0 * (A + k + 1)^alpha / minimum(gabs)
+                a_ini = a
+                println("ghat0 = ", ghat[:])
+            else
+                println("zero gradient estimate at k = $k: gain not set yet, no step taken")
             end
+        elseif k == 0
             a_ini = a
             println("ghat0 = ", ghat[:])
         end
-        ak = a / (k + 1 + A)^alpha
+        ak = a === nothing ? 0.0 : a / (k + 1 + A)^alpha
         println("k: $k, ym = $ym, yp = $yp, a = $a")
         xold = copy(x)
         x = x - ak .* ghat
@@ -119,7 +130,9 @@ function spsa(x0, func; bounds=nothing, alpha=0.602, gamma=0.101, deltax_0=0.1, 
                 println("divergence detected. reinitializing.")
                 redcounter += 1
                 x = copy(x_best)
-                a = stepredf * a
+                if a !== nothing
+                    a = stepredf * a
+                end
                 if (redcounter > Int(floor(0.05 * maxiter))) && relaxation
                     println("Too many divergence. Resetting a and relaxing threshold!")
                     a = a_ini

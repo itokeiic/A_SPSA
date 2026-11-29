@@ -14,6 +14,10 @@ def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1
     #IniNfeval: parameter for accounting for number of function evaluation done before reaching this optimization function.  This optimization function will perform total of maxNfeval - IniNfeval function evaluations.
     #maxiter: total number of iteration to be performed.  The optimization terminates when maxNfeval or maxiter is reached
     #adaptive_step: Initial stepsize is automatically reduced if set to True to provide reliable objective value descent
+    #Zero-gradient guard: if a is not given and the stochastic gradient estimate is exactly zero (yp == ym, e.g. on a
+    #plateau or by symmetry of func), the automatic gain cannot be computed. It is then set at the first iteration
+    #with a nonzero estimate, so that the first step still changes the parameters by deltax_0, and no step is taken
+    #before that. Whenever the first estimate is nonzero, the behaviour is unchanged.
     redcounter=0
     if dynamic_system == False:
         Npar=len(x0)
@@ -60,18 +64,30 @@ def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1
     x=x0.copy()
     print ('initial objective value = ',y0)
     x_best=x0.copy();y_best=y0; #y_ave=y0; y_max=y0
+    a_ini=a
     for k in range(0,maxiter):
         if dynamic_system == True:
             x[-1]=k
         ck=c/(k+1)**gamma
         ghat,yp,ym,xp,xm,delta=g_sa(x,func,ck,graditer,*args);Nfeval=Nfeval+graditer*2
-        if (k==0):
-            if a == None:
-                a=deltax_0*(A+1)**alpha/(min(abs(ghat[:Npar])))
+        if a is None:#automatic gain, from the first nonzero gradient estimate (zero-gradient guard)
+            gabs=numpy.abs(ghat[:Npar])
+            gabs=gabs[gabs>0]
+            if gabs.size>0:
+                a=deltax_0*(A+k+1)**alpha/numpy.min(gabs)
+                a_ini=a
+                print ('ghat0 = ',ghat[:])
+            else:
+                print ('zero gradient estimate at k = %d: gain not set yet, no step taken'%k)
+        elif (k==0):
             a_ini=a
-            print ('ghat0 = ',ghat[:])        
-        ak=a/(k+1+A)**alpha
-        print ('k: %d, ym = %f, yp = %f, a = %f'%(k,ym,yp,a))
+            print ('ghat0 = ',ghat[:])
+        if a is None:
+            ak=0.0
+            print ('k: %d, ym = %f, yp = %f, a = not set'%(k,ym,yp))
+        else:
+            ak=a/(k+1+A)**alpha
+            print ('k: %d, ym = %f, yp = %f, a = %f'%(k,ym,yp,a))
         xold=x.copy()
         x=x-ak*ghat
         for m in range(0,Npar):
@@ -97,7 +113,8 @@ def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1
                 redcounter+=1
                 #x=x0.copy()
                 x=x_best.copy()
-                a=stepredf*a
+                if a is not None:
+                    a=stepredf*a
                 if (redcounter > int(0.05*maxiter)) and relaxation:
                 #if (a < a_min) and relaxation:
                     print ("Too many divergence. Resetting a and relaxing threshold!")
