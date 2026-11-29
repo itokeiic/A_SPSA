@@ -1,13 +1,15 @@
 using Random
 
-function spsa(x0, func; bounds=nothing, alpha=0.602, gamma=0.101, deltax_0=0.1, a=nothing, a_min=1.0e-6, c=1.0e-6, stepredf=0.5, gtol=1.0e-5, graditer=1, memsize=100, IniNfeval=0, maxiter=5000, adaptive_step=true, relaxation=false, dynamic_system=false, args...)
+function spsa(x0, func; bounds=nothing, alpha=0.602, gamma=0.101, deltax_0=nothing, a=nothing, a_min=1.0e-6, c=1.0e-6, stepredf=0.5, gtol=1.0e-5, graditer=1, memsize=100, IniNfeval=0, maxiter=5000, adaptive_step=true, relaxation=false, dynamic_system=false, args...)
     #INPUT
     #x0: starting input vector, if dynamic_system=true, append 0
     #func: function
     #bounds: [(lower_bound_1, upper_bound_1),(lower_bound_2, upper_bound_2),...,(lower_bound_n, upper_bound_n)], n = # of dim. If nothing, it is automatically set to [(-10,10)]*n
     #alpha: exponential controlling the reduction of step size
     #gamma: exponential controlling the finite difference gradient perturbation magnitude
-    #deltax_0: desired minimum initial perturbation of x0
+    #deltax_0: desired minimum initial perturbation of x0. Default nothing: the smallest bound range, minimum(upper - lower),
+    #as in Algorithm 2 of Ito & Dhaene (2016). A step that large relies on adaptive_step=true, which halves a until the
+    #objective stops getting worse; with adaptive_step=false pass a smaller deltax_0.
     #stepredf: factor controlling the reduction of stepsize along stochastic gradient descent if no improvement was observed
     #gtol: threshold value below which gradient is considered to be zero
     #graditer: number of times gradients are computed to obtain an averaged stochastic gradient
@@ -70,6 +72,9 @@ function spsa(x0, func; bounds=nothing, alpha=0.602, gamma=0.101, deltax_0=0.1, 
     for m in 1:Npar
         push!(Xmin, bounds[m][1])
         push!(Xmax, bounds[m][2])
+    end
+    if deltax_0 === nothing # default: the smallest bound range (Algorithm 2 of the paper)
+        deltax_0 = Float64(minimum(Xmax .- Xmin))
     end
 
     Nfeval = IniNfeval

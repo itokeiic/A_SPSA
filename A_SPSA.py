@@ -1,13 +1,15 @@
 import numpy
 
-def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1.0e-6,c=1.0e-6,stepredf=0.5,gtol=1.0e-5,graditer=1,memsize=100,IniNfeval=0,maxiter=5000,adaptive_step=True,relaxation=False,dynamic_system=False,*args):
+def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=None,a=None,a_min=1.0e-6,c=1.0e-6,stepredf=0.5,gtol=1.0e-5,graditer=1,memsize=100,IniNfeval=0,maxiter=5000,adaptive_step=True,relaxation=False,dynamic_system=False,*args):
     #INPUT
     #x0: starting input vector (as python list), if dynamic_system=True, append 0 in the list
     #func: python function
     #bounds: [(lower_bound_1, upper_bound_1),(lower_bound_2, upper_bound_2),...,(lower_bound_n, upper_bound_n)], n = # of dim. If None, it is automatically set to [(-10,10)]*n
     #alpha: exponential controlling the reduction of step size
     #gamma: exponential controlling the finite differece gradient perturbation magnitude
-    #deltax_0: desiried minimum initial perturbation of x0
+    #deltax_0: desired minimum initial perturbation of x0. Default None: the smallest bound range, min(upper - lower), as
+    #in Algorithm 2 of Ito & Dhaene (2016). A step that large relies on adaptive_step=True, which halves a until the
+    #objective stops getting worse; with adaptive_step=False pass a smaller deltax_0.
     #stepredf: factor controlling the recduction of stepsize along stochastic gradient descent if no improvement in objective function was observed in the generated perturbations to compute stochastic gradient
     #gtol: threshold value below which gradient is considered to be zero and therefore converged
     #graditer: number of times gradients are computed to obtain an averaged stochastic gradient
@@ -56,6 +58,8 @@ def spsa(x0,func,bounds=None,alpha=0.602,gamma=0.101,deltax_0=0.1,a=None,a_min=1
     for m in range(0,Npar):
         Xmin.append(bounds[m][0])
         Xmax.append(bounds[m][1])
+    if deltax_0 is None:#default: the smallest bound range (Algorithm 2 of the paper)
+        deltax_0=float(min(numpy.subtract(Xmax,Xmin)))
 
     Nfeval=IniNfeval
     x0=numpy.array(x0)
